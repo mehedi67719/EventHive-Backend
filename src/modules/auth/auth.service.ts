@@ -62,7 +62,12 @@ const loginUserIntoDB = async (payload: { email: string; password: string }) => 
     );
 
 
-    const { password: _, ...userData } = user.rows[0];
+   const {
+    password: _,
+    created_at: __,
+    updated_at: ___,
+    ...userData
+} = user.rows[0];
 
     return {
         token,

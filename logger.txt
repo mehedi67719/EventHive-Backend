@@ -324,3 +324,19 @@ Method:GET | URL : /api/v1/events/8 | Time: 1796227239983
 Method:GET | URL : /api/v1/events/8 | Time: 1796227255848
 
 Method:DELETE | URL : /api/v1/events/8 | Time: 1796227270022
+
+Method:DELETE | URL : /api/v1/login | Time: 1796230214326
+
+Method:DELETE | URL : /api/v1/login | Time: 1796230243872
+
+Method:POST | URL : /api/v1/login | Time: 1796230247674
+
+Method:POST | URL : /api/v1/auth/login | Time: 1796230259388
+
+Method:POST | URL : /api/v1/auth/login | Time: 1796230271011
+
+Method:POST | URL : /api/v1/events/12 | Time: 1796230299307
+
+Method:DELETE | URL : /api/v1/events/12 | Time: 1796230307444
+
+Method:DELETE | URL : /api/v1/events/13 | Time: 1796230334586
