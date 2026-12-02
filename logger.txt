@@ -318,3 +318,9 @@ Method:GET | URL : /api/v1/events/11 | Time: 1796223716369
 Method:GET | URL : /api/v1/events/8 | Time: 1796223720641
 
 Method:GET | URL : /api/v1/events/8 | Time: 1796223906338
+
+Method:GET | URL : /api/v1/events/8 | Time: 1796227239983
+
+Method:GET | URL : /api/v1/events/8 | Time: 1796227255848
+
+Method:DELETE | URL : /api/v1/events/8 | Time: 1796227270022
