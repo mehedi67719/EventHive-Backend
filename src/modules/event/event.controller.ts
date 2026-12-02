@@ -1,104 +1,158 @@
+
 import { Request, Response } from "express";
-import { eventService } from "./event.service.js";
+import { eventService, AppError } from "./event.service.js";
+
+const handleError = (res: Response, error: unknown) => {
+    if (error instanceof AppError) {
+        return res.status(error.statusCode).json({
+            success: false,
+            message: error.message
+        });
+    }
+
+    console.error(error);
+
+    return res.status(500).json({
+        success: false,
+        message: "Internal Server Error"
+    });
+};
+
+const getEventId = (req: Request): string => {
+    const id = req.params.id;
+
+    return Array.isArray(id) ? id[0] : id;
+};
 
 const createEvent = async (req: Request, res: Response) => {
     try {
-        const result = await eventService.createEventIntoDb(req.body, req.user);
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized access"
+            });
+        }
 
-        res.status(200).json({
+        const result = await eventService.createEventIntoDb(
+            req.body,
+            req.user.id
+        );
+
+        return res.status(201).json({
             success: true,
-            message: "event create successfull",
+            message: "Event created successfully",
             data: result.rows[0]
-        })
+        });
 
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error?.message,
-            error: error
-
-        })
+    } catch (error) {
+        return handleError(res, error);
     }
-}
+};
 
 const getAllEvent = async (req: Request, res: Response) => {
     try {
+        const search = req.query.search;
 
-        const result = await eventService.getAllEventFromDb();
+        if (search !== undefined && typeof search !== "string") {
+            throw new AppError(400, "Invalid search query");
+        }
 
-        res.status(200).json({
+        const result = await eventService.getAllEventFromDb(search);
+
+        return res.status(200).json({
             success: true,
-            message: "All events fetch successfull",
+            message: "Events retrieved successfully",
             data: result.rows
-        })
+        });
 
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error?.message,
-            error: error
-        })
+    } catch (error) {
+        return handleError(res, error);
     }
-}
-
+};
 
 const getSingleEvent = async (req: Request, res: Response) => {
     try {
-        const result = await eventService.getSingleEvent(req.params.id)
+        const result = await eventService.getSingleEvent(getEventId(req));
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
-            message: "event fetch successfull",
-            data: result.rows[0]
-        })
-    }
-    catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error?.message,
-            error: error
-        })
-    }
-}
+            message: "Event retrieved successfully",
+            data: {
+                id: result.id,
+                title: result.title,
+                description: result.description,
+                category: result.category,
+                date: result.date,
+                location: result.location,
+                total_seats: result.total_seats,
+                available_seats: result.available_seats,
+                price: result.price,
+                organizer_id: result.organizer_id,
+                organizer: {
+                    id: result.organizer.id,
+                    name: result.organizer.name,
+                    email: result.organizer.email
+                },
+                created_at: result.created_at,
+                updated_at: result.updated_at
+            }
+        });
 
+    } catch (error) {
+        return handleError(res, error);
+    }
+};
 
 const updateEvent = async (req: Request, res: Response) => {
     try {
-        const result = await eventService.updateEvent(req.body, req.params.id)
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized access"
+            });
+        }
 
-        res.status(200).json({
+        const result = await eventService.updateEvent(
+            req.body,
+            getEventId(req),
+            req.user.id
+        );
+
+        return res.status(200).json({
             success: true,
-            message: "event update successfull",
+            message: "Event updated successfully",
             data: result.rows[0]
-        })
+        });
 
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error?.message,
-            error: error
-        })
+    } catch (error) {
+        return handleError(res, error);
     }
-}
+};
 
 const deleteEvent = async (req: Request, res: Response) => {
     try {
-        const result=await eventService.deleteEvent(req.params.id)
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized access"
+            });
+        }
 
-        res.status(200).json({
-            success:true,
-            message:"event delete successfull",
-        })
-    } catch (error: any) {
-        res.status(500).json({
-            success: false,
-            message: error?.message,
-            error:error
-        })
+        await eventService.deleteEvent(
+            getEventId(req),
+            req.user.id
+        );
 
+        return res.status(200).json({
+            success: true,
+            message: "Event deleted successfully",
+            data: null
+        });
+
+    } catch (error) {
+        return handleError(res, error);
     }
-}
-
+};
 
 export const eventController = {
     createEvent,
@@ -106,4 +160,4 @@ export const eventController = {
     getSingleEvent,
     updateEvent,
     deleteEvent
-}
+};

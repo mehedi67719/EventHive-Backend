@@ -1,45 +1,135 @@
-import { NextFunction, Request, Response } from "express"
-import jwt, { JwtPayload } from "jsonwebtoken"
+
+import { NextFunction, Request, Response } from "express";
+import jwt, { JwtPayload } from "jsonwebtoken";
 import config from "../config/index.js";
 import { pool } from "../DB/index.js";
 
-const auth = async (req: Request, res: Response, next: NextFunction) => {
-    // console.log("This is protected route !")
-    // console.log(req.headers.authorization)
+type roleType = "attendee" | "organizer";
 
-    const token = req.headers.authorization;
-
-    if (!token) {
-        res.status(401).json({
-            success: false,
-            message: "Unatuhroize access"
-        })
-    }
-
-
-    const decode = jwt.verify(token as string, config.jwt_secret) as JwtPayload;
-
-    // console.log(decode)
-
-    const user = await pool.query(`
-        SELECT * FROM users WHERE email=$1
-        `, [decode.email])
-    // console.log(user.rows[0])
-
-    if(user.rowCount===0){
-        // throw new Error ("Invalid credentials")
-
-        res.status(404).json({
-            success:false,
-            message:"User not found"
-        })
-    }
-
-    req.user=decode;
-
-    // console.log(req)
-
-    next()
+interface AuthPayload extends JwtPayload {
+    id: number;
+    role: roleType;
 }
 
-export default auth
+const isValidRole = (role: unknown): role is roleType => {
+    return role === "attendee" || role === "organizer";
+};
+
+const auth = (...roles: roleType[]) => {
+
+    return async (req: Request, res: Response, next: NextFunction) => {
+
+        try {
+
+
+            const authHeader = req.headers.authorization;
+
+            if (!authHeader) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Unauthorized access"
+                });
+            }
+
+
+            let token: string;
+
+            const bearerMatch = authHeader.match(/^Bearer\s+(\S+)$/i);
+
+            if (bearerMatch) {
+                token = bearerMatch[1];
+            } else if (!/\s/.test(authHeader)) {
+                token = authHeader;
+            } else {
+                return res.status(401).json({
+                    success: false,
+                    message: "Invalid token"
+                });
+            }
+
+
+            let decoded: AuthPayload;
+
+            try {
+                const verified = jwt.verify(
+                    token,
+                    config.jwt_secret
+                );
+
+                if (typeof verified === "string") {
+                    throw new Error("Invalid token payload");
+                }
+
+                decoded = verified as AuthPayload;
+
+            } catch (error) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Invalid or expired token"
+                });
+            }
+
+
+            if (
+                typeof decoded.id !== "number" ||
+                !Number.isInteger(decoded.id) ||
+                decoded.id <= 0 ||
+                !isValidRole(decoded.role)
+            ) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Invalid token payload"
+                });
+            }
+
+
+            const user = await pool.query(
+                `SELECT id, role FROM users WHERE id=$1`,
+                [decoded.id]
+            );
+
+            if (user.rowCount === 0) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Invalid user"
+                });
+            }
+
+
+            const userRole = user.rows[0].role;
+
+            if (!isValidRole(userRole) || userRole !== decoded.role) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Invalid token"
+                });
+            }
+
+
+            if (roles.length && !roles.includes(decoded.role)) {
+                return res.status(403).json({
+                    success: false,
+                    message: "Forbidden access"
+                });
+            }
+
+
+            req.user = {
+                id: decoded.id,
+                role: decoded.role
+            };
+
+            return next();
+
+        } catch (error) {
+
+
+            return next(error);
+
+        }
+
+    };
+
+};
+
+export default auth;
